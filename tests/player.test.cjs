@@ -28,15 +28,12 @@ function harness(body = payload(), options = {}) {
     });
     Object.defineProperty(response, 'url', { value: graphql });
     const calls = [];
-    const listeners = [];
     const page = {
         fetch(...args) {
             calls.push({ args, receiver: this });
             if (options.consumeRequest && args[0] instanceof Request) args[0].text();
             return Promise.resolve(response);
-        },
-        addEventListener(type, listener) { if (type === 'message') listeners.push(listener); },
-        postMessage() {}
+        }
     };
     const location = new URL(options.url || 'https://www.netflix.com/watch/123');
     const context = vm.createContext({
@@ -44,14 +41,7 @@ function harness(body = payload(), options = {}) {
         setTimeout, clearTimeout, console
     });
     vm.runInContext(source, context);
-    function setState(enabled, event = {}) {
-        listeners.forEach(listener => listener({
-            source: page, origin: location.origin,
-            data: { type: 'household-no-more:state', enabled }, ...event
-        }));
-    }
-    if (options.enabled !== null) setState(options.enabled ?? true);
-    return { page, response, calls, setState, context };
+    return { page, response, calls, context };
 }
 
 function request(h, op = operation, url = graphql) {
@@ -79,11 +69,6 @@ test('player metadata is returned untouched, even if its body has household-like
     const response = await request(h, metadata);
     assert.equal(response, h.response);
     assert.deepEqual(await response.json(), payload());
-});
-
-test('disabled state passes the response through unchanged', async () => {
-    const h = harness(payload(), { enabled: false });
-    assert.equal(await request(h), h.response);
 });
 
 test('unrelated interstitials, including parental PIN screens, remain untouched', async () => {
@@ -155,34 +140,9 @@ test('filters only the matching operation in a GraphQL batch', async () => {
     assert.equal(await request(mismatch, [metadata, operation]), mismatch.response);
 });
 
-test('waits for the initial saved state before processing a fast playback response', async () => {
-    const h = harness(payload(), { enabled: null });
-    const pending = request(h);
-    await new Promise(resolve => setImmediate(resolve));
-    h.setState(true);
-    assert.equal((await (await pending).json()).data.clcsInterstitialPlaybackV2, null);
-});
-
-test('rejects state messages from other windows or origins and honors later disable', async () => {
-    const h = harness(payload(), { enabled: false });
-    h.setState(true, { source: {} });
-    h.setState(true, { origin: 'https://example.com' });
-    assert.equal(await request(h), h.response);
-    h.setState(true);
-    h.setState(false);
-    assert.equal(await request(h), h.response);
-});
-
-test('duplicate injection does not wrap fetch twice', () => {
-    const h = harness();
-    const installed = h.page.fetch;
-    vm.runInContext(source, h.context);
-    assert.equal(h.page.fetch, installed);
-});
-
 test('propagates original network errors', async () => {
     const error = new TypeError('network failure');
-    const page = { fetch: () => Promise.reject(error), addEventListener() {}, postMessage() {} };
+    const page = { fetch: () => Promise.reject(error) };
     vm.runInNewContext(source, {
         window: page, location: new URL('https://www.netflix.com/watch/123'),
         URL, Request, Response, Headers, setTimeout, clearTimeout

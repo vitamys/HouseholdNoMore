@@ -2,28 +2,8 @@
 // Hiding an already-open playback dialog leaves Netflix in its modal state,
 // which unmounts volume, episode selection and the rest of the native controls.
 (() => {
-    if (window.__householdNoMoreFetchInstalled) return;
-    window.__householdNoMoreFetchInstalled = true;
-
-    const STATE_MESSAGE = 'household-no-more:state';
-    const STATE_REQUEST = 'household-no-more:request-state';
     const INTERSTITIAL_OPERATION = 'CLCSInterstitialPlaybackAndPostPlayback';
     const originalFetch = window.fetch;
-    let enabled = false;
-    let resolveInitialState;
-    const initialState = new Promise(resolve => { resolveInitialState = resolve; });
-    // Pass responses through if the isolated storage bridge cannot initialize.
-    const stateTimeout = setTimeout(resolveInitialState, 1000);
-
-    window.addEventListener('message', event => {
-        if (event.source === window && event.origin === location.origin &&
-            event.data?.type === STATE_MESSAGE && typeof event.data.enabled === 'boolean') {
-            enabled = event.data.enabled;
-            clearTimeout(stateTimeout);
-            resolveInitialState();
-        }
-    });
-    window.postMessage({ type: STATE_REQUEST }, location.origin);
 
     function isNetflixGraphQL(input) {
         try {
@@ -86,8 +66,6 @@
             const operations = Array.isArray(request) ? request : [request];
             if (!location.pathname.startsWith('/watch/') || !response.ok ||
                 !operations.some(item => item?.operationName === INTERSTITIAL_OPERATION)) return response;
-            await initialState;
-            if (!enabled) return response;
 
             try {
                 const payload = await response.clone().json();
@@ -100,7 +78,7 @@
                 } else {
                     changed = filterInterstitial(request, payload);
                 }
-                if (!enabled || !changed) return response;
+                if (!changed) return response;
 
                 const headers = new Headers(response.headers);
                 headers.delete('content-length');

@@ -24,7 +24,6 @@ async function harness(display = '', priority = '') {
         querySelector() { return this.household ? {} : null; },
         closest() { return overlay; }
     };
-    const storageListeners = [];
     const frames = new Map();
     let nextFrame = 0;
     let observer;
@@ -34,15 +33,9 @@ async function harness(display = '', priority = '') {
         addEventListener() {}
     };
     const context = vm.createContext({
-        window: { addEventListener() {}, postMessage() {} },
+        window: {},
         document,
         location: new URL('https://www.netflix.com/browse'),
-        chrome: {
-            storage: {
-                local: { get: async () => ({ extensionEnabled: true }) },
-                onChanged: { addListener(listener) { storageListeners.push(listener); } }
-            }
-        },
         MutationObserver: class {
             constructor(callback) { this.callback = callback; observer = this; }
             observe() { this.active = true; }
@@ -53,8 +46,6 @@ async function harness(display = '', priority = '') {
         console
     });
     vm.runInContext(source, context);
-    await Promise.resolve();
-
     return {
         overlay,
         modal,
@@ -63,11 +54,6 @@ async function harness(display = '', priority = '') {
             const pending = [...frames.values()];
             frames.clear();
             pending.forEach(callback => callback());
-        },
-        setEnabled(enabled) {
-            storageListeners.forEach(listener => listener({
-                extensionEnabled: { newValue: enabled }
-            }, 'local'));
         },
         display() {
             return [overlay.style.getPropertyValue('display'), overlay.style.getPropertyPriority('display')];
@@ -87,15 +73,9 @@ for (const [display, priority] of [['', ''], ['flex', ''], ['grid', 'important']
         page.mutate();
         assert.deepEqual(page.display(), original, 'detached nodes must not retain the extension style');
 
-        page.setEnabled(false);
         page.overlay.isConnected = true;
         page.mutate();
-        assert.deepEqual(page.display(), original, 'reattaching while disabled stays visible');
-
-        page.setEnabled(true);
         assert.deepEqual(page.display(), ['none', 'important']);
-        page.setEnabled(false);
-        assert.deepEqual(page.display(), original, 'a later hide must save the real original style');
     });
 
     test(`reused background restores ${label} when its modal is no longer household-related`, async () => {
@@ -111,7 +91,5 @@ for (const [display, priority] of [['', ''], ['flex', ''], ['grid', 'important']
         page.modal.household = true;
         page.mutate();
         assert.deepEqual(page.display(), ['none', 'important']);
-        page.setEnabled(false);
-        assert.deepEqual(page.display(), original);
     });
 }

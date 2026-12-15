@@ -16,7 +16,7 @@ A browser extension that handles Netflix household screens while preserving the 
 *   **Keeps Player Requests Working:** Allows GraphQL requests needed for playback, episode information, and audio tracks.
 *   **Preserves Native Controls:** Handles recognized household screens in the playback-interstitial response before Netflix opens a dialog. Volume, episode selection, audio/subtitles, and the other native controls stay available.
 *   **Browse Overlay Handling:** Hides household overlays on browse pages, including navigation within Netflix.
-*   **Reversible Toggle:** Changing the setting reloads the active Netflix watch tab to apply it. On browse pages, turning the extension off restores overlays it has hidden.
+*   **Browser-Controlled State:** Enable or disable the extension from the browser's extension manager, then reload Netflix to apply the change.
 *   **Target:** Only affects `netflix.com` domains.
 
 
@@ -36,13 +36,13 @@ As this extension is not published yet on chrome store, you need to load it manu
 **Google Chrome / Microsoft Edge / Chromium Browsers:**
 
 1.  Download or clone this repository to your local machine, then run `bash build_tools/build-for-chrome.sh` from the repository to prepare the unpacked folder and ZIP.
-2.  Open your browser and navigate to `chrome://extensions` (or `edge://extensions`).
+2.  Open your browser and navigate to `chrome://extensions`, `brave://extensions`, or `edge://extensions`.
 3.  Enable **Developer mode** (usually a toggle in the top-right corner).
 4.  Click the **Load unpacked** button.
 5.  Select the directory where you saved the extension files. In folder `build_tools/build/chrome/` (the folder containing `manifest.json`).
 6.  The extension should now be loaded and active.
 
-After rebuilding an installed unpacked extension, click its **Reload** button in `chrome://extensions`, then refresh the Netflix tab. Reopening the popup alone does not reload the background script or manifest.
+After rebuilding an installed unpacked extension, click its **Reload** button in `chrome://extensions`, then refresh the Netflix tab. Use the extension manager to enable or disable the extension and reload Netflix after changing its state.
 
 **Mozilla Firefox:**
 
@@ -68,7 +68,7 @@ After rebuilding an installed unpacked extension, click its **Reload** button in
 
 ## Development Checks
 
-Run `node --test tests/*.test.cjs` to verify targeted response handling, state synchronization, request preservation, and restoration of detached or reused overlays. These tests use Node's built-in test runner and require no installed dependencies.
+Run `node --test tests/*.test.cjs` to verify targeted response handling, request preservation, and restoration of detached or reused overlays. These tests use Node's built-in test runner and require no installed dependencies.
 
 The playback handler runs at `document_start` in the page's `MAIN` execution world. Firefox requires version 128 or newer for this capability.
 

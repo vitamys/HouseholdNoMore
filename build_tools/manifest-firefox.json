@@ -1,19 +1,11 @@
 {
   "manifest_version": 2,
   "name": "Netflix Household Bypass",
-  "version": "2.3",
+  "version": "2.4",
   "description": "Handles Netflix household screens while preserving native playback controls and player requests.",
   "permissions": [
-    "tabs",
-    "scripting",
-    "storage",
     "*://*.netflix.com/*"
   ],
-  "background": {
-    "scripts": [
-      "background.js"
-    ]
-  },
   "content_scripts": [
     {
       "matches": [
@@ -35,14 +27,6 @@
       "run_at": "document_start"
     }
   ],
-  "browser_action": {
-    "default_popup": "popup.html",
-    "default_icon": {
-      "16": "icons/icon16.png",
-      "48": "icons/icon48.png",
-      "128": "icons/icon128.png"
-    }
-  },
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",

@@ -1,26 +1,13 @@
-// Share the saved toggle with player.js and handle browse-page overlays.
+// Handle browse-page overlays while the extension is enabled in the browser.
 (() => {
     const CONTROLLER_KEY = '__householdNoMoreController';
     if (window[CONTROLLER_KEY]) return;
 
-    const STORAGE_KEY = 'extensionEnabled';
     const MODAL_SELECTOR = '.nf-modal.interstitial-full-screen, .nf-modal.uma-modal.two-section-uma, [data-uia="clcsModal"]';
     const HOUSEHOLD_MARKERS = '[data-uia="EBI_MOBILE_WATCH_TEMPORARILY"], [data-uia="EBI_BORROWER_CREATE_ACCOUNT_OR_SIGNOUT"]';
     const LEGACY_MODAL_SELECTOR = '.nf-modal.interstitial-full-screen, .nf-modal.uma-modal.two-section-uma';
     const hiddenOverlays = new Map();
-    let enabled = false;
-    let stateReady = false;
     let scheduledFrame = null;
-    let stateRevision = 0;
-
-    function publishState() {
-        if (stateReady) window.postMessage({ type: 'household-no-more:state', enabled }, location.origin);
-    }
-
-    window.addEventListener('message', event => {
-        if (event.source === window && event.origin === location.origin &&
-            event.data?.type === 'household-no-more:request-state') publishState();
-    });
 
     function restoreOverlay(overlay, { value, priority }) {
         if (value) overlay.style.setProperty('display', value, priority);
@@ -28,7 +15,6 @@
     }
 
     function hideHouseholdOverlays() {
-        if (!enabled) return;
         for (const [overlay, original] of hiddenOverlays) {
             if (!overlay.isConnected) {
                 restoreOverlay(overlay, original);
@@ -72,48 +58,12 @@
         });
     });
 
-    function setEnabled(nextEnabled) {
-        enabled = nextEnabled;
-        stateReady = true;
-        publishState();
-        observer.disconnect();
-        if (scheduledFrame !== null) {
-            cancelAnimationFrame(scheduledFrame);
-            scheduledFrame = null;
-        }
-
-        if (enabled) {
-            if (!document.documentElement) return;
-            observer.observe(document.documentElement, {
-                childList: true,
-                subtree: true,
-                attributes: true,
-                attributeFilter: ['class', 'data-uia']
-            });
-            hideHouseholdOverlays();
-        } else {
-            hiddenOverlays.forEach((original, overlay) => restoreOverlay(overlay, original));
-            hiddenOverlays.clear();
-        }
-    }
-
-    function onStorageChanged(changes, area) {
-        if (area === 'local' && changes[STORAGE_KEY]) {
-            stateRevision++;
-            setEnabled(changes[STORAGE_KEY].newValue !== false);
-        }
-    }
-
-    window[CONTROLLER_KEY] = { setEnabled };
-    document.addEventListener('DOMContentLoaded', () => {
-        if (stateReady) setEnabled(enabled);
-    }, { once: true });
-    chrome.storage.onChanged.addListener(onStorageChanged);
-    const initialRevision = stateRevision;
-    chrome.storage.local.get(STORAGE_KEY).then(data => {
-        // A toggle made while storage was being read takes precedence.
-        if (stateRevision === initialRevision) setEnabled(data[STORAGE_KEY] !== false);
-    }).catch(error => {
-        console.error('[Household No More] Could not read enabled state:', error);
+    window[CONTROLLER_KEY] = true;
+    observer.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['class', 'data-uia']
     });
+    hideHouseholdOverlays();
 })();
